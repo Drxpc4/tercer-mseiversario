@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Para mi bb</title>
+    <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600&family=Poppins:wght@300;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #050a18;
+            --line-color: #4fc3f7;
+            --heart-gold: #ffd54f;
+            --error-color: #ff8a80;
+        }
+
+        body, html {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            background-color: var(--bg-color);
+            font-family: 'Poppins', sans-serif;
+            display: flex; justify-content: center; align-items: center;
+            overflow: hidden; touch-action: none;
+        }
+
+        #starCanvas { position: fixed; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
+
+        .game-container {
+            position: relative; z-index: 10;
+            width: 100%; max-width: 400px;
+            display: flex; flex-direction: column; align-items: center;
+            transition: opacity 1s; padding: 10px;
+        }
+
+        #instructions {
+            color: white; font-size: 13px; margin-bottom: 20px;
+            background: rgba(255,255,255,0.1); padding: 8px 20px;
+            border-radius: 20px; backdrop-filter: blur(5px);
+            text-align: center; border: 1px solid rgba(255,255,255,0.1);
+            min-height: 20px; transition: all 0.3s;
+        }
+
+        #drawArea {
+            width: 300px; height: 300px; position: relative;
+            transform: scale(min(1, 85vw / 300px));
+        }
+
+        canvas { position: absolute; top: 0; left: 0; pointer-events: none; }
+
+        .dot {
+            position: absolute; width: 34px; height: 34px;
+            background: rgba(255,255,255,0.02); border-radius: 50%;
+            z-index: 20; cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .dot::after {
+            content: ""; width: 6px; height: 6px;
+            background: rgba(255,255,255,0.6); border-radius: 50%;
+            transition: 0.3s;
+        }
+
+        .dot.active { background: var(--line-color); box-shadow: 0 0 15px var(--line-color); }
+        .dot.active::after { background: white; }
+
+        /* Ajustes adaptables para la carta en celular */
+        .message-card {
+            position: fixed; top: 50%; left: 50%;
+            transform: translate(-50%, -50%) scale(0.7);
+            width: 85%; max-width: 400px;
+            max-height: 85vh;
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(25px);
+            border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 25px; padding: 30px;
+            color: white; text-align: center;
+            display: none; opacity: 0; z-index: 100;
+            transition: 1s all cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            box-sizing: border-box;
+            overflow-y: auto;
+        }
+
+        .message-card.show { display: block; opacity: 1; transform: translate(-50%, -50%) scale(1); }
+        h1 { font-family: 'Dancing Script', cursive; color: var(--heart-gold); font-size: 26px; margin: 0 0 15px 0; }
+        .text { font-size: 14px; line-height: 1.6; color: #e3f2fd; text-align: justify; }
+
+        .message-card::-webkit-scrollbar { width: 4px; }
+        .message-card::-webkit-scrollbar-thumb { background: var(--line-color); border-radius: 10px; }
+    </style>
+</head>
+<body>
+
+    <canvas id="starCanvas"></canvas>
+
+    <div class="game-container" id="game">
+        <div id="instructions">Une las estrellas mi amorcito ✨</div>
+        <div id="drawArea">
+            <canvas id="lineCanvas"></canvas>
+        </div>
+    </div>
+
+    <div class="message-card" id="card">
+        <h1>¡Feliz tercer mes mi amor! Vamoooo</h1>
+        <div class="text">
+            MI AMOOOOR otra vez Feliz mesiversario ya cumplimos 3 mesesitos de estar juntos y es muuuuy lindo compartir el tiempo contigo y me sigues llenando la vida de recuerdos y de experiencias nuevas y por cada día, hora o minuto me sigo enamorando de ti pq no puedo evitar sentirme feliz y tener una sonrisa cuando pienso en ti. Pq lo pienso y confirmo que a pesar de cualquier cosa eres todo lo que quiero en mi vida
+            Y aunque no sé qué nos espera más adelante sí sé que quiero seguir compartiendo momentos contigo seguir creando recuerdos y seguir viviendo muchas cosas a tu lado porque de verdad me haces muy feliz
+            Gracias por estos 3 meses tan bonitos mi amor te amo muchísimo y espero que esto sea solo el inicio de muchos años más juntos.
+            <br><br><b>Te AMO MIVIS ❤️ ❤️</b>
+        </div>
+    </div>
+
+    <script>
+        const drawArea = document.getElementById('drawArea');
+        const canvas = document.getElementById('lineCanvas');
+        const ctx = canvas.getContext('2d');
+        const card = document.getElementById('card');
+        const game = document.getElementById('game');
+        const inst = document.getElementById('instructions');
+        
+        let points = [];
+        let connectedIndices = [];
+        const numPoints = 8;
+
+        const heartCoords = [
+            {x: 150, y: 100}, {x: 105, y: 65}, {x: 55, y: 100}, 
+            {x: 75, y: 190}, {x: 150, y: 270}, {x: 225, y: 190}, 
+            {x: 245, y: 100}, {x: 195, y: 65}
+        ];
+
+        function init() {
+            canvas.width = 300; canvas.height = 300;
+            heartCoords.forEach((p, i) => {
+                const dot = document.createElement('div');
+                dot.className = 'dot';
+                dot.style.left = p.x - 17 + 'px';
+                dot.style.top = p.y - 17 + 'px';
+                
+                // Se unificó el evento para evitar doble activación táctil en móviles
+                const trigger = (e) => { 
+                    e.preventDefault(); 
+                    handleMove(i); 
+                };
+                
+                dot.addEventListener('touchstart', trigger, { passive: false });
+                dot.addEventListener('click', trigger);
+                
+                drawArea.appendChild(dot);
+                points.push({ ...p, el: dot });
+            });
+        }
+
+        function handleMove(index) {
+            if (connectedIndices.includes(index)) return;
+
+            if (connectedIndices.length === 0) {
+                connectedIndices.push(index);
+                points[index].el.classList.add('active');
+                inst.innerText = "Conecta las estrellas que esten mas juntas ✨";
+                updateLines();
+            } else {
+                const last = connectedIndices[connectedIndices.length - 1];
+                const isNeighbor = (index === (last + 1) % numPoints) || (index === (last - 1 + numPoints) % numPoints);
+
+                if (isNeighbor) {
+                    connectedIndices.push(index);
+                    points[index].el.classList.add('active');
+                    updateLines();
+
+                    if (connectedIndices.length === numPoints) {
+                        ctx.lineTo(points[connectedIndices[0]].x, points[connectedIndices[0]].y);
+                        ctx.stroke();
+                        setTimeout(() => {
+                            game.style.opacity = '0';
+                            setTimeout(() => {
+                                game.style.display = 'none';
+                                card.classList.add('show');
+                            }, 800);
+                        }, 500);
+                    }
+                } else {
+                    inst.innerText = "UUUy casi mi amor pero no es la que buscamos ✨";
+                    inst.style.color = "var(--error-color)";
+                    document.querySelectorAll('.dot').forEach(d => d.style.pointerEvents = 'none');
+                    
+                    setTimeout(() => {
+                        connectedIndices = [];
+                        points.forEach(p => p.el.classList.remove('active'));
+                        ctx.clearRect(0, 0, canvas.width, canvas.height);
+                        inst.innerText = "Vuelve a probar mivis JSAJSJAJAJ ✨";
+                        inst.style.color = "white";
+                        document.querySelectorAll('.dot').forEach(d => d.style.pointerEvents = 'auto');
+                    }, 1200);
+                }
+            }
+        }
+
+        function updateLines() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.strokeStyle = "#4fc3f7"; 
+            ctx.lineWidth = 3;
+            ctx.lineCap = "round";
+            ctx.shadowBlur = 10; 
+            ctx.shadowColor = "#4fc3f7";
+            
+            if (connectedIndices.length < 1) return;
+            ctx.beginPath();
+            connectedIndices.forEach((idx, i) => {
+                const p = points[idx];
+                if (i === 0) ctx.moveTo(p.x, p.y);
+                else ctx.lineTo(p.x, p.y);
+            });
+            ctx.stroke();
+        }
+
+        function drawBackground() {
+            const sCanvas = document.getElementById('starCanvas');
+            const sCtx = sCanvas.getContext('2d');
+            sCanvas.width = window.innerWidth; sCanvas.height = window.innerHeight;
+            for(let i=0; i<120; i++) {
+                sCtx.fillStyle = "white";
+                sCtx.beginPath();
+                sCtx.arc(Math.random()*sCanvas.width, Math.random()*sCanvas.height, Math.random()*1.2, 0, Math.PI*2);
+                sCtx.fill();
+            }
+        }
+
+        window.onload = () => { init(); drawBackground(); };
+        window.onresize = drawBackground;
+    </script>
+</body>
+</html>
